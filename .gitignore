@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+*.log
+
+# Ignore large data files
+data/raw/
+data/processed/
+
+# Ignore generated models
+models/*.joblib
+models/*.pkl
+models/*.npz
+
+# Ignore generated predictions
+reports/preds/
+
+# Ignore generated PDFs
+reports/*.pdf

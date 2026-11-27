@@ -1,0 +1,8 @@
+cluster,age_midpoint,time_in_hospital,num_lab_procedures,num_procedures,num_medications,number_inpatient,number_emergency,number_diagnoses,total_prior_visits,n,share,readmit_30,readmit_any,name
+0,58.118,3.113,25.866,1.363,12.23,0.063,0.047,5.901,0.233,9752,0.232,0.064,0.313,"C0 : séjour court, peu de visites antérieures, à risque faible"
+1,75.018,4.659,47.904,0.655,13.934,0.139,0.063,8.126,0.317,11690,0.278,0.099,0.428,"C1 : séjour court, peu de visites antérieures, risque intermédiaire"
+2,66.042,8.122,56.16,3.416,27.791,0.133,0.056,8.183,0.303,6141,0.146,0.105,0.422,"C2 : séjour long, peu de visites antérieures, à risque élevé"
+3,66.578,4.548,46.405,1.208,16.698,1.351,0.839,8.013,4.99,2199,0.052,0.15,0.631,"C3 : séjour court, nombreuses visites antérieures, à risque élevé"
+4,69.307,4.55,29.834,0.722,14.653,0.162,0.161,6.716,0.737,1797,0.043,0.093,0.464,"C4 : séjour court, visites antérieures modérées, risque intermédiaire"
+5,63.049,1.28,42.842,1.64,13.83,0.12,0.071,6.742,0.356,5665,0.135,0.067,0.364,"C5 : séjour très court, peu de visites antérieures, à risque faible"
+6,57.211,4.12,51.575,0.933,13.574,0.078,0.073,6.753,0.253,4748,0.113,0.088,0.454,"C6 : séjour court, peu de visites antérieures, risque intermédiaire"
