@@ -20,17 +20,74 @@ def code(text: str):
     return nbf.v4.new_code_cell(text.strip())
 
 
-COMMON = """
+PROJECT_URL = "https://github.com/nassir999/advanced-ml-diabetes-readmission.git"
+
+COMMON = f"""
 import json
+import os
+import subprocess
 import sys
+import urllib.request
+import zipfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-ROOT = Path.cwd().parent
+IN_COLAB = "google.colab" in sys.modules
+if IN_COLAB:
+    ROOT = Path("/content/advanced-ml-diabetes-readmission")
+    if not (ROOT / "src").is_dir():
+        subprocess.run(["git", "clone", "--depth", "1", "{PROJECT_URL}", str(ROOT)], check=True)
+    os.chdir(ROOT)
+    subprocess.run(
+        [
+            sys.executable, "-m", "pip", "install", "-q",
+            "numpy>=2.0", "pandas>=2.2", "scipy>=1.13", "scikit-learn>=1.5",
+            "matplotlib>=3.9", "seaborn>=0.13", "joblib>=1.4", "pyarrow>=17.0",
+        ],
+        check=True,
+    )
+else:
+    HERE = Path.cwd().resolve()
+    if (HERE / "src").is_dir():
+        ROOT = HERE
+    elif (HERE.parent / "src").is_dir():
+        ROOT = HERE.parent
+    else:
+        raise FileNotFoundError(
+            "Open this notebook from the project root, the notebooks folder, or Google Colab."
+        )
+    os.chdir(ROOT)
+
 sys.path.insert(0, str(ROOT))
+
+# Fresh clone or fresh Colab runtime: download the data and build missing artifacts.
+raw_dir = ROOT / "data" / "raw" / "diabetes"
+raw_dir.mkdir(parents=True, exist_ok=True)
+if not (raw_dir / "diabetic_data.csv").exists():
+    print("Downloading the UCI dataset (about 5 MB)...")
+    archive = raw_dir / "uci296.zip"
+    url = "https://archive.ics.uci.edu/static/public/296/diabetes+130-us+hospitals+for+years+1999-2008.zip"
+    try:
+        urllib.request.urlretrieve(url, archive)
+    except Exception as exc:
+        print(f"urllib failed: {{exc}}")
+        print("Trying curl ...")
+        subprocess.run(["curl", "-L", "--fail", "-o", str(archive), url], check=True)
+    with zipfile.ZipFile(archive) as zf:
+        zf.extractall(raw_dir)
+
+NEEDED = [
+    ROOT / "models" / "binary_model.joblib",
+    ROOT / "data" / "processed" / "test.parquet",
+    ROOT / "reports" / "preds" / "binary_test_scores.parquet",
+]
+if not all(p.exists() for p in NEEDED):
+    print("Building missing project artifacts (this can take a few minutes)...")
+    subprocess.run([sys.executable, "-m", "src.run_pipeline"], cwd=ROOT, check=True)
+
 FIG = ROOT / "reports" / "figures"
 REP = ROOT / "reports"
 PROC = ROOT / "data" / "processed"
@@ -45,8 +102,21 @@ with open(REP / "metrics.json", encoding="utf-8") as fh:
 from IPython.display import Image, display
 
 def show(name):
-    display(Image(filename=str(FIG / f"{name}.png")))
+    display(Image(filename=str(FIG / f"{{name}}.png")))
 """
+
+
+def write_notebook(nb, filename: str) -> None:
+    """Add a one-click Colab entry point and save the notebook."""
+    nb.cells.insert(0, md(
+        f"[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)]"
+        f"(https://colab.research.google.com/github/nassir999/advanced-ml-diabetes-readmission/"
+        f"blob/main/notebooks/{filename})\n\n"
+        "> Colab setup: clone this project, install its requirements, download the UCI dataset "
+        "when it is missing, and create the project artifacts on first run."
+    ))
+    nb.metadata.setdefault("colab", {})["include_colab_link"] = True
+    nbf.write(nb, NB_DIR / filename)
 
 
 def build_01():
@@ -200,7 +270,7 @@ stables entre les trois ensembles (~11,3-11,5 %), donc le découpage est représ
 """),
     ]
     nb = nbf.v4.new_notebook(cells=cells, metadata=KERNEL)
-    nbf.write(nb, NB_DIR / "01_data_understanding.ipynb")
+    write_notebook(nb, "01_data_understanding.ipynb")
 
 
 def build_02():
@@ -335,7 +405,7 @@ pas par un score de test.
 """),
     ]
     nb = nbf.v4.new_notebook(cells=cells, metadata=KERNEL)
-    nbf.write(nb, NB_DIR / "02_data_preparation.ipynb")
+    write_notebook(nb, "02_data_preparation.ipynb")
 
 
 def build_03():
@@ -486,7 +556,7 @@ protocole (split patient, seuil validé, absence de fuite), pas d'un chiffre spe
 """),
     ]
     nb = nbf.v4.new_notebook(cells=cells, metadata=KERNEL)
-    nbf.write(nb, NB_DIR / "03_supervised_binary.ipynb")
+    write_notebook(nb, "03_supervised_binary.ipynb")
 
 
 def build_04():
@@ -550,7 +620,23 @@ Le taux de réadmission par segment est la validation *externe* de la segmentati
 même si K-Means n'a jamais vu la cible, les segments doivent ordonner le risque.
 """),
         code("""
-seg = pd.read_csv(REP / "patient_segments.csv")
+import joblib
+from src.features import ALL_FEATURES, prepare_frame
+
+first = (pd.read_parquet(PROC / "train.parquet")
+         .sort_values("encounter_id")
+         .groupby("patient_nbr", as_index=False).first())
+cluster_prep = joblib.load(ROOT / "models" / "cluster_preprocessor.joblib")
+cluster_pca = joblib.load(ROOT / "models" / "cluster_pca10.joblib")
+cluster_model = joblib.load(ROOT / "models" / "cluster_kmeans.joblib")
+cluster_names = METRICS["clustering"]["kmeans"]["names"]
+cluster_x = prepare_frame(first)[ALL_FEATURES]
+cluster_z = cluster_pca.transform(cluster_prep.transform(cluster_x))
+seg = pd.DataFrame({
+    "patient_nbr": first["patient_nbr"].to_numpy(),
+    "segment": [cluster_names[str(c)] for c in cluster_model.predict(cluster_z)],
+    "readmitted": first["readmitted"].to_numpy(),
+})
 seg.groupby("segment")["readmitted"].value_counts(normalize=True).unstack().round(3)
 """),
         md("""
@@ -602,7 +688,7 @@ ponctuels légers).
 """),
     ]
     nb = nbf.v4.new_notebook(cells=cells, metadata=KERNEL)
-    nbf.write(nb, NB_DIR / "04_unsupervised.ipynb")
+    write_notebook(nb, "04_unsupervised.ipynb")
 
 
 def build_05():
@@ -745,7 +831,7 @@ santé publique, mais il faut les **documenter et les surveiller**, pas les masq
 """),
     ]
     nb = nbf.v4.new_notebook(cells=cells, metadata=KERNEL)
-    nbf.write(nb, NB_DIR / "05_similarity_fairness.ipynb")
+    write_notebook(nb, "05_similarity_fairness.ipynb")
 
 
 def build_06():
@@ -902,7 +988,7 @@ explicitées à chaque étape.
 """),
     ]
     nb = nbf.v4.new_notebook(cells=cells, metadata=KERNEL)
-    nbf.write(nb, NB_DIR / "06_evaluation_deployment.ipynb")
+    write_notebook(nb, "06_evaluation_deployment.ipynb")
 
 
 if __name__ == "__main__":

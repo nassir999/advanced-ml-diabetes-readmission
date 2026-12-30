@@ -29,10 +29,12 @@ def check_files() -> int:
     for name in missing:
         print("  MANQUANT :", name)
     for name in ["metrics.json", "model_comparison.csv", "fairness.csv",
-                 "cluster_profiles.csv", "dbscan_scan.csv", "patient_segments.csv"]:
+                 "cluster_profiles.csv", "dbscan_scan.csv"]:
         if not (REP / name).exists():
             print("  MANQUANT :", name)
             missing.append(name)
+    if not (REP / "patient_segments.csv").exists():
+        print("  INFO : patient_segments.csv absent (facultatif; notebooks use saved cluster artifacts)")
     n_fig = len(list((REP / "figures").glob("*.png")))
     print(f"Figures : {n_fig}")
     if n_fig < 20:

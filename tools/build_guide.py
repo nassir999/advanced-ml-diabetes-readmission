@@ -1145,7 +1145,7 @@ def part7():
     qa(53, "Comment validez-vous les segments sans étiquette ?",
        "Par validation externe : on regarde le taux de réadmission par segment, jamais "
        "utilisé pour construire la segmentation. Les segments ordonnent bien le risque "
-       "(6,4 % à 15,0 %).", "patient_segments.csv")
+       "(6,4 % à 15,0 %).", "reports/cluster_profiles.csv")
     qa(54, "Pourquoi un système de voisins plutôt qu'un recommandeur ?",
        "Le volet C autorise les deux. En santé, montrer des cas similaires est plus utile "
        "et plus explicable qu'une recommandation opaque : le clinicien voit les patients "

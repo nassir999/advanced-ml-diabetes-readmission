@@ -88,6 +88,13 @@ python tools/build_slides.py        # régénère la soutenance PPTX (16 diaposi
 5. `05_similarity_fairness.ipynb` — patients similaires et équité (bootstrap)
 6. `06_evaluation_deployment.ipynb` — multiclasse, régression, coûts, limites, fiche modèle
 
+Every notebook starts with an **Open in Colab** badge. The badge opens the notebook
+from this repository's `main` branch. Run the first setup cell once, then run the
+remaining cells from top to bottom. On a fresh Colab runtime it clones the project,
+installs the needed packages, downloads the UCI data, and generates missing project
+artifacts. The same setup cell also downloads the data and builds missing artifacts
+when you run a fresh local copy, so a new clone works without manual steps.
+
 ## Structure
 
 ```
@@ -147,11 +154,10 @@ Détail : `docs/01_GUIDE_PROJET.md` · Roadmap d'apprentissage : `docs/00_ROADMA
 
 ## Documents livrés
 
-- `reports/RAPPORT_PROJET5.docx` — rapport complet (25 pages, 27 figures, 13 tableaux)
-- `reports/RAPPORT_PROJET5.pdf` — même rapport en PDF (export Word)
+- `reports/RAPPORT_PROJET5.docx` — rapport complet (27 figures, tableaux intégrés)
 - `reports/SOUTENANCE_PROJET5.pptx` — présentation (16 diapositives, notes de l'orateur)
 - `reports/GUIDE_COMPLET_PROJET5.docx` — guide de démonstration, explication de A à Z
-  et 60 questions de jury (27 pages, PDF inclus)
+  et 60 questions de jury
 - `reports/metrics.json` — toutes les métriques, vérifiables
 
 ## Déclaration d'utilisation de l'IA

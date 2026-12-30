@@ -22,9 +22,11 @@ BEST = BIN["selected_model"]
 T = BIN[BEST]["test"]
 AUDIT = M["audit"]
 
-DARK = RGBColor(0x1F, 0x3B, 0x5C)
-ACCENT = RGBColor(0xB0, 0x3A, 0x2E)
-GREY = RGBColor(0x55, 0x55, 0x55)
+DARK = RGBColor(0x11, 0x18, 0x27)
+ACCENT = RGBColor(0x5E, 0x6A, 0xD2)
+GREY = RGBColor(0x66, 0x70, 0x85)
+PALE = "F0F2FC"
+BORDER = "E3E6EE"
 
 _counters = {"fig": 0, "tab": 0}
 
@@ -33,23 +35,62 @@ def pct(x, dec=1):
     return f"{100 * x:.{dec}f} %"
 
 
+def _shade_cell(cell, fill: str) -> None:
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:fill"), fill)
+    cell._tc.get_or_add_tcPr().append(shd)
+
+
+def _set_cell_margins(cell, top=90, start=110, bottom=90, end=110) -> None:
+    tc = cell._tc.get_or_add_tcPr()
+    margins = tc.first_child_found_in("w:tcMar")
+    if margins is None:
+        margins = OxmlElement("w:tcMar")
+        tc.append(margins)
+    for tag, value in (("top", top), ("start", start), ("bottom", bottom), ("end", end)):
+        node = margins.find(qn(f"w:{tag}"))
+        if node is None:
+            node = OxmlElement(f"w:{tag}")
+            margins.append(node)
+        node.set(qn("w:w"), str(value))
+        node.set(qn("w:type"), "dxa")
+
+
 def setup(doc: Document) -> None:
-    st = doc.styles["Normal"]
-    st.font.name = "Calibri"
-    st.font.size = Pt(10.5)
-    st.paragraph_format.space_after = Pt(6)
-    st.paragraph_format.line_spacing = 1.15
-    for level, size in [(1, 16), (2, 13), (3, 11.5)]:
-        h = doc.styles[f"Heading {level}"]
-        h.font.name = "Calibri"
-        h.font.size = Pt(size)
-        h.font.color.rgb = DARK
-        h.font.bold = True
     for section in doc.sections:
-        section.top_margin = Cm(2.2)
-        section.bottom_margin = Cm(2.0)
-        section.left_margin = Cm(2.3)
-        section.right_margin = Cm(2.3)
+        section.page_width = Cm(21)
+        section.page_height = Cm(29.7)
+        section.top_margin = Cm(2.1)
+        section.bottom_margin = Cm(1.9)
+        section.left_margin = Cm(2.25)
+        section.right_margin = Cm(2.25)
+        section.header_distance = Cm(1.0)
+        section.footer_distance = Cm(1.0)
+        hp = section.header.paragraphs[0]
+        hp.text = "ADVANCED MACHINE LEARNING     /     PROJET 05"
+        hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        for run in hp.runs:
+            run.font.name = "Aptos"
+            run.font.size = Pt(8)
+            run.font.bold = True
+            run.font.color.rgb = ACCENT
+
+    normal = doc.styles["Normal"]
+    normal.font.name = "Aptos"
+    normal.font.size = Pt(10.5)
+    normal.font.color.rgb = DARK
+    normal.paragraph_format.space_after = Pt(6)
+    normal.paragraph_format.line_spacing = 1.13
+    for level, size in [(1, 17), (2, 13), (3, 11.5)]:
+        h = doc.styles[f"Heading {level}"]
+        h.font.name = "Aptos Display"
+        h.font.size = Pt(size)
+        h.font.color.rgb = DARK if level == 1 else ACCENT
+        h.font.bold = True
+        h.paragraph_format.space_before = Pt(14 if level == 1 else 9)
+        h.paragraph_format.space_after = Pt(5)
+        h.paragraph_format.keep_with_next = True
+        h.paragraph_format.keep_together = True
 
 
 def add_footer(doc: Document, text: str) -> None:
@@ -129,17 +170,25 @@ def table(doc, rows, caption, header=True, widths=None, font_size=8.5):
     cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     t = doc.add_table(rows=len(rows), cols=len(rows[0]))
-    t.style = "Light Grid Accent 1"
+    t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, row in enumerate(rows):
         for j, value in enumerate(row):
             cell = t.cell(i, j)
             cell.text = ""
+            _set_cell_margins(cell)
             p = cell.paragraphs[0]
             run = p.add_run(str(value))
+            run.font.name = "Aptos"
             run.font.size = Pt(font_size)
             run.bold = header and i == 0
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER if j > 0 else WD_ALIGN_PARAGRAPH.LEFT
+            if header and i == 0:
+                _shade_cell(cell, "111827")
+                run.font.color.rgb = RGBColor(255, 255, 255)
+            else:
+                _shade_cell(cell, PALE if i % 2 == 1 else "FFFFFF")
+                run.font.color.rgb = DARK
     if widths:
         for j, w in enumerate(widths):
             for row in t.rows:
@@ -152,7 +201,7 @@ def figure(doc, name, caption, width=15.5):
     if not path.exists():
         return False
     _counters["fig"] += 1
-    doc.add_picture(str(path), width=Cm(width * 0.8))
+    doc.add_picture(str(path), width=Cm(width))
     doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
     cap = doc.add_paragraph()
     r = cap.add_run(f"Figure {_counters['fig']} — {caption}")
@@ -165,33 +214,47 @@ def figure(doc, name, caption, width=15.5):
 
 
 def cover(doc):
-    for _ in range(3):
-        doc.add_paragraph()
-    p = doc.add_paragraph()
-    r = p.add_run("PROJET 5 — SANTÉ")
+    band = doc.add_table(rows=1, cols=1)
+    band.alignment = WD_TABLE_ALIGNMENT.CENTER
+    cell = band.cell(0, 0)
+    _shade_cell(cell, "111827")
+    _set_cell_margins(cell, top=210, start=220, bottom=210, end=220)
+    p = cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("ADVANCED MACHINE LEARNING    /    PROJET 05")
+    r.font.name = "Aptos"
+    r.font.size = Pt(11)
     r.bold = True
-    r.font.size = Pt(13)
+    r.font.color.rgb = RGBColor(255, 255, 255)
+
+    doc.add_paragraph()
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(46)
+    r = p.add_run("SANTÉ  ·  UCI 296")
+    r.bold = True
+    r.font.name = "Aptos"
+    r.font.size = Pt(12)
     r.font.color.rgb = ACCENT
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     p = doc.add_paragraph()
-    r = p.add_run("Prédiction de la réadmission hospitalière\ndes patients diabétiques et profils de patients")
+    p.paragraph_format.space_before = Pt(14)
+    r = p.add_run("Prédire la réadmission\nDécrire les profils de patients")
     r.bold = True
-    r.font.size = Pt(26)
+    r.font.name = "Aptos Display"
+    r.font.size = Pt(28)
     r.font.color.rgb = DARK
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     p = doc.add_paragraph()
-    r = p.add_run("Classification binaire et multiclasse · régression · segmentation · "
-                  "patients similaires · équité")
-    r.font.size = Pt(11.5)
-    r.italic = True
+    p.paragraph_format.space_before = Pt(6)
+    r = p.add_run("Classification, régression, segmentation, similarité et équité")
+    r.font.name = "Aptos"
+    r.font.size = Pt(11)
     r.font.color.rgb = GREY
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
-    for _ in range(4):
-        doc.add_paragraph()
-
+    doc.add_paragraph()
     rows = [
         ["Module", "Machine Learning Avancé — ECUEO2-INF2-113"],
         ["Filière", "ESPRIM 4DS2 — 2ᵉ cycle"],
@@ -201,16 +264,25 @@ def cover(doc):
         ["Version", "1.0"],
     ]
     t = doc.add_table(rows=len(rows), cols=2)
+    t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, (k, v) in enumerate(rows):
         c0, c1 = t.cell(i, 0), t.cell(i, 1)
         c0.text = ""
         c1.text = ""
+        _shade_cell(c0, PALE)
+        _shade_cell(c1, "FFFFFF")
+        _set_cell_margins(c0)
+        _set_cell_margins(c1)
         r0 = c0.paragraphs[0].add_run(k)
         r0.bold = True
-        r0.font.size = Pt(10)
+        r0.font.name = "Aptos"
+        r0.font.size = Pt(9.5)
+        r0.font.color.rgb = ACCENT
         r1 = c1.paragraphs[0].add_run(v)
-        r1.font.size = Pt(10)
+        r1.font.name = "Aptos"
+        r1.font.size = Pt(9.5)
+        r1.font.color.rgb = DARK
         c0.width = Cm(4.5)
         c1.width = Cm(9.5)
 

@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from PIL import Image as PILImage
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
@@ -18,11 +19,14 @@ BIN = M["binary"]
 BEST = BIN["selected_model"]
 T = BIN[BEST]["test"]
 
-NAVY = RGBColor(0x1F, 0x3B, 0x5C)
-ACCENT = RGBColor(0xB0, 0x3A, 0x2E)
-GREY = RGBColor(0x60, 0x60, 0x60)
-LIGHT = RGBColor(0xF2, 0xF4, 0xF7)
+NAVY = RGBColor(0x11, 0x18, 0x27)
+ACCENT = RGBColor(0x5E, 0x6A, 0xD2)
+GREY = RGBColor(0x66, 0x70, 0x85)
+LIGHT = RGBColor(0xF0, 0xF2, 0xFC)
+PAPER = RGBColor(0xF7, 0xF8, 0xFA)
+LINE = RGBColor(0xE3, 0xE6, 0xEE)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+FONT = "Aptos"
 
 prs = Presentation()
 prs.slide_width = Cm(33.867)
@@ -32,36 +36,59 @@ W = prs.slide_width
 H = prs.slide_height
 
 
-def footer(slide, text="Projet 5 — Réadmission diabétique · ML Avancé — ESPRIM 4DS2"):
-    box = slide.shapes.add_textbox(Cm(1.6), H - Cm(1.15), W - Cm(3.2), Cm(0.8))
+def footer(slide, text="Projet 5  /  Réadmission diabétique  /  ESPRIM 4DS2"):
+    rule = slide.shapes.add_shape(1, Cm(1.5), H - Cm(1.18), W - Cm(3.0), Cm(0.025))
+    rule.fill.solid()
+    rule.fill.fore_color.rgb = LINE
+    rule.line.fill.background()
+    box = slide.shapes.add_textbox(Cm(1.5), H - Cm(0.95), W - Cm(3.0), Cm(0.5))
     p = box.text_frame.paragraphs[0]
     p.text = text
-    p.font.size = Pt(9)
+    p.font.name = FONT
+    p.font.size = Pt(8.5)
     p.font.color.rgb = GREY
 
 
 def title_bar(slide, text, subtitle=None):
-    band = slide.shapes.add_shape(1, 0, 0, W, Cm(3.1))
-    band.fill.solid()
-    band.fill.fore_color.rgb = NAVY
-    band.line.fill.background()
-    box = slide.shapes.add_textbox(Cm(1.5), Cm(0.75), W - Cm(3), Cm(1.6))
+    bg = slide.shapes.add_shape(1, 0, 0, W, H)
+    bg.fill.solid()
+    bg.fill.fore_color.rgb = PAPER
+    bg.line.fill.background()
+    bg._element.getparent().remove(bg._element)
+    slide.shapes._spTree.insert(2, bg._element)
+
+    kicker = slide.shapes.add_textbox(Cm(1.6), Cm(0.42), W - Cm(3.2), Cm(0.45))
+    kp = kicker.text_frame.paragraphs[0]
+    kp.text = "PROJET 05     /     SANTÉ ET APPRENTISSAGE AUTOMATIQUE"
+    kp.font.name = FONT
+    kp.font.size = Pt(9)
+    kp.font.bold = True
+    kp.font.color.rgb = ACCENT
+
+    box = slide.shapes.add_textbox(Cm(1.6), Cm(0.95), W - Cm(3.2), Cm(1.15))
     p = box.text_frame.paragraphs[0]
     p.text = text
-    p.font.size = Pt(28)
+    p.font.size = Pt(27)
     p.font.bold = True
-    p.font.color.rgb = WHITE
-    p.font.name = "Calibri"
+    p.font.name = FONT
+    p.font.color.rgb = NAVY
+    p.space_after = Pt(0)
     if subtitle:
-        s = slide.shapes.add_textbox(Cm(1.5), Cm(3.3), W - Cm(3), Cm(1.0))
+        s = slide.shapes.add_textbox(Cm(1.6), Cm(2.12), W - Cm(3.2), Cm(0.72))
         pp = s.text_frame.paragraphs[0]
         pp.text = subtitle
-        pp.font.size = Pt(15)
+        pp.font.size = Pt(13)
+        pp.font.name = FONT
         pp.font.color.rgb = GREY
-    line = slide.shapes.add_shape(1, Cm(1.5), Cm(3.05), Cm(6), Cm(0.12))
+        pp.space_after = Pt(0)
+    line = slide.shapes.add_shape(1, Cm(1.6), Cm(3.12), W - Cm(3.2), Cm(0.025))
     line.fill.solid()
-    line.fill.fore_color.rgb = ACCENT
+    line.fill.fore_color.rgb = LINE
     line.line.fill.background()
+    marker = slide.shapes.add_shape(1, Cm(1.6), Cm(3.12), Cm(2.3), Cm(0.045))
+    marker.fill.solid()
+    marker.fill.fore_color.rgb = ACCENT
+    marker.line.fill.background()
     footer(slide)
     return slide
 
@@ -82,7 +109,9 @@ def bullets(slide, items, left=1.7, top=4.2, width=30.5, size=19):
         p.level = level
         p.font.size = Pt(size if level == 0 else size - 2)
         p.font.color.rgb = NAVY if level == 0 else GREY
-        p.space_after = Pt(10)
+        p.font.name = FONT
+        p.space_after = Pt(12)
+        p.line_spacing = 1.12
     return slide
 
 
@@ -90,10 +119,22 @@ def add_image(slide, name, left, top, height=None, width=None):
     path = FIG / f"{name}.png"
     if not path.exists():
         return
+    # Preserve the chart ratio and keep every picture inside the slide canvas.
+    with PILImage.open(path) as image:
+        ratio = image.width / image.height
+    max_width = W / 360000 - left
+    max_height = H / 360000 - top - 1.35  # leave room for the footer
     if height:
-        slide.shapes.add_picture(str(path), Cm(left), Cm(top), height=Cm(height))
+        image_height = height
+        image_width = image_height * ratio
     else:
-        slide.shapes.add_picture(str(path), Cm(left), Cm(top), width=Cm(width))
+        image_width = width
+        image_height = image_width / ratio
+    scale = min(1.0, max_width / image_width, max_height / image_height)
+    slide.shapes.add_picture(
+        str(path), Cm(left), Cm(top),
+        width=Cm(image_width * scale), height=Cm(image_height * scale),
+    )
 
 
 def new_slide(title, subtitle=None):
@@ -108,34 +149,60 @@ def slide_cover():
     bg.fill.fore_color.rgb = NAVY
     bg.line.fill.background()
 
-    bar = slide.shapes.add_shape(1, Cm(2.2), Cm(6.4), Cm(7), Cm(0.18))
-    bar.fill.solid()
-    bar.fill.fore_color.rgb = ACCENT
-    bar.line.fill.background()
+    # A quiet, editable patient-network motif supports the topic without implying evidence.
+    panel = slide.shapes.add_shape(1, Cm(23.0), Cm(0), Cm(10.867), H)
+    panel.fill.solid()
+    panel.fill.fore_color.rgb = RGBColor(0x18, 0x20, 0x32)
+    panel.line.fill.background()
+    links = [(25.0, 4.1, 28.6, 5.6), (28.6, 5.6, 31.4, 4.2),
+             (25.0, 4.1, 26.2, 9.0), (26.2, 9.0, 30.2, 8.2),
+             (30.2, 8.2, 31.4, 4.2), (26.2, 9.0, 28.6, 13.1),
+             (28.6, 13.1, 31.8, 12.2), (30.2, 8.2, 31.8, 12.2)]
+    for x1, y1, x2, y2 in links:
+        line = slide.shapes.add_connector(1, Cm(x1), Cm(y1), Cm(x2), Cm(y2))
+        line.line.color.rgb = RGBColor(0x54, 0x5C, 0x83)
+        line.line.width = Pt(1.25)
+    nodes = [(25.0, 4.1, 0.23), (28.6, 5.6, 0.25), (31.4, 4.2, 0.22),
+             (26.2, 9.0, 0.32), (30.2, 8.2, 0.25), (28.6, 13.1, 0.24),
+             (31.8, 12.2, 0.24)]
+    for i, (x, y, r) in enumerate(nodes):
+        dot = slide.shapes.add_shape(9, Cm(x - r), Cm(y - r), Cm(2*r), Cm(2*r))
+        dot.fill.solid()
+        dot.fill.fore_color.rgb = ACCENT if i == 3 else RGBColor(0xC3, 0xC8, 0xFF)
+        dot.line.fill.background()
 
-    box = slide.shapes.add_textbox(Cm(2.2), Cm(3.2), W - Cm(4.4), Cm(3.2))
+    eyebrow = slide.shapes.add_textbox(Cm(2.0), Cm(2.2), Cm(18.8), Cm(0.7))
+    p = eyebrow.text_frame.paragraphs[0]
+    p.text = "ADVANCED MACHINE LEARNING  /  PROJET 05"
+    p.font.name = FONT
+    p.font.size = Pt(12)
+    p.font.bold = True
+    p.font.color.rgb = RGBColor(0xB9, 0xBE, 0xFF)
+
+    box = slide.shapes.add_textbox(Cm(2.0), Cm(3.4), Cm(19.4), Cm(4.5))
     tf = box.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
-    p.text = "Prédiction de la réadmission hospitalière\ndes patients diabétiques"
-    p.font.size = Pt(40)
+    p.text = "Réadmission\nhospitalière sous 30 jours"
+    p.font.name = FONT
+    p.font.size = Pt(36)
     p.font.bold = True
     p.font.color.rgb = WHITE
+    p.line_spacing = 1.05
 
-    sub = slide.shapes.add_textbox(Cm(2.2), Cm(7.0), W - Cm(4.4), Cm(2.2))
-    tf = sub.text_frame
-    tf.word_wrap = True
-    p = tf.paragraphs[0]
-    p.text = "Projet 5 — Santé · Machine Learning Avancé · ESPRIM 4DS2"
+    sub = slide.shapes.add_textbox(Cm(2.0), Cm(8.4), Cm(18.5), Cm(2.1))
+    p = sub.text_frame.paragraphs[0]
+    p.text = "Prédiction du risque relatif et profils de patients diabétiques"
+    p.font.name = FONT
     p.font.size = Pt(18)
-    p.font.color.rgb = RGBColor(0xD0, 0xD8, 0xE2)
+    p.font.color.rgb = RGBColor(0xD2, 0xD7, 0xE2)
 
-    meta = slide.shapes.add_textbox(Cm(2.2), Cm(14.5), W - Cm(4.4), Cm(2))
-    tf = meta.text_frame
-    p = tf.paragraphs[0]
-    p.text = "Groupe M1 · M2 · M3 · M4   |   UCI 296 — 101 766 séjours, 130 hôpitaux"
-    p.font.size = Pt(13)
-    p.font.color.rgb = RGBColor(0xB8, 0xC4, 0xD4)
+    meta = slide.shapes.add_textbox(Cm(2.0), Cm(14.3), Cm(19.4), Cm(1.5))
+    p = meta.text_frame.paragraphs[0]
+    p.text = "ESPRIM 4DS2  ·  UCI 296  ·  130 hôpitaux américains  ·  1999–2008"
+    p.font.name = FONT
+    p.font.size = Pt(11.5)
+    p.font.color.rgb = RGBColor(0xA7, 0xAF, 0xC1)
 
 
 def slide_agenda():
@@ -209,7 +276,8 @@ def slide_pipeline():
             cell = tbl.cell(i, j)
             cell.text = value
             p = cell.text_frame.paragraphs[0]
-            p.font.size = Pt(12)
+            p.font.name = FONT
+            p.font.size = Pt(10.5)
             p.font.bold = i == 0
             p.font.color.rgb = WHITE if i == 0 else NAVY
             p.alignment = PP_ALIGN.CENTER
@@ -232,6 +300,7 @@ def slide_models():
             cell = tbl.cell(i, j)
             cell.text = value
             p = cell.text_frame.paragraphs[0]
+            p.font.name = FONT
             p.font.size = Pt(12)
             p.font.bold = i == 0 or (i > 0 and rows[i][0] == BEST)
             p.font.color.rgb = WHITE if i == 0 else NAVY
@@ -275,8 +344,8 @@ def slide_results():
         f"{100 * T['predicted_positive_rate']:.1f} % des séjours signalés",
         "Écart validation/test < 2 points : pas de sur-apprentissage",
         "Score modeste mais honnête : la littérature plafonne autour de 0,68",
-    ], top=9.9, size=16)
-    add_image(s, "12_confusion_binary", 23.0, 9.3, height=7.2)
+    ], left=1.7, top=9.8, width=15.3, size=15)
+    add_image(s, "12_confusion_binary", 18.2, 9.3, width=14.8)
 
 
 def slide_curves():
@@ -322,9 +391,9 @@ def slide_clusters():
                   "Un patient = son premier séjour · ACP(10) · k choisi par silhouette")
     add_image(s, "22_cluster_profiles", 1.6, 4.3, height=11.4)
     prof = M["clustering"]["kmeans"]["profiles"]
-    top = 4.4
+    top = 4.25
     for row in prof:
-        box = s.shapes.add_textbox(Cm(17.6), Cm(top), Cm(14.8), Cm(2.3))
+        box = s.shapes.add_textbox(Cm(17.6), Cm(top), Cm(14.8), Cm(1.38))
         tf = box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
@@ -332,10 +401,10 @@ def slide_clusters():
         p.font.size = Pt(12)
         p.font.bold = row["readmit_30"] == max(r["readmit_30"] for r in prof)
         p.font.color.rgb = ACCENT if p.font.bold else NAVY
-        top += 2.5
+        top += 1.55
     bullets(s, ["CAH de Ward : structure confirmée sur 5 000 patients",
-                "DBSCAN : aucun îlot dense → continuum de gravité (résultat négatif assumé)"],
-            left=17.6, top=14.6, width=14.8, size=12)
+                "DBSCAN : aucun îlot dense; les patients forment un continuum"],
+            left=17.6, top=15.35, width=14.8, size=11)
 
 
 def slide_similarity():
@@ -483,7 +552,10 @@ NOTES = [
 
 def add_notes(prs):
     for slide, text in zip(prs.slides, NOTES):
-        slide.notes_slide.notes_text_frame.text = text
+        slide.notes_slide.notes_text_frame.text = (
+            text + "\n\nSources\nUCI Machine Learning Repository, dataset 296. "
+            "Project metrics and calculations: reports/metrics.json."
+        )
 
 
 if __name__ == "__main__":

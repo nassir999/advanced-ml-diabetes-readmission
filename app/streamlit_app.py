@@ -87,16 +87,33 @@ def main() -> None:
     st.sidebar.header("Dossier patient")
     st.sidebar.caption(f"Modèle : **{meta['name']}** · seuil = {meta['threshold']:.3f}")
 
-    if "sample_idx" not in st.session_state:
-        st.session_state.sample_idx = test.sample(3000, random_state=0).index
-    idx = st.sidebar.selectbox(
-        "Choisir un séjour du jeu de test",
-        st.session_state.sample_idx,
-        format_func=lambda i: (
-            f"patient {int(test.loc[i, 'patient_nbr'])} — {test.loc[i, 'age']} ans, "
-            f"{test.loc[i, 'time_in_hospital']} j, {test.loc[i, 'gender']}"
-        ),
-    )
+    # Patient identifiers are pseudonymous in the UCI data: there are no names.
+    # Resolve a typed ID against the entire test set instead of showing a huge list.
+    default_id = str(int(test.iloc[0]["patient_nbr"]))
+    patient_id = st.sidebar.text_input(
+        "Rechercher par identifiant patient",
+        value=st.session_state.get("carepulse_patient_id", default_id),
+        placeholder="Saisir l’identifiant, ex. 42665283",
+        help="Les données du projet ne contiennent pas les noms. Saisissez l’identifiant patient pour accéder directement à ses séjours.",
+        key="carepulse_patient_id_input",
+    ).strip()
+    matches = test.index[test["patient_nbr"].astype("Int64").astype(str).eq(patient_id)]
+    if len(matches) == 0:
+        st.sidebar.info("Saisissez un identifiant patient présent dans le jeu de test.")
+        st.stop()
+    if len(matches) == 1:
+        idx = matches[0]
+    else:
+        st.sidebar.caption(f"{len(matches)} séjours trouvés pour cet identifiant.")
+        idx = st.sidebar.selectbox(
+            "Séjour correspondant",
+            matches,
+            format_func=lambda i: (
+                f"{test.loc[i, 'age']} ans · {test.loc[i, 'time_in_hospital']} jours · "
+                f"{test.loc[i, 'gender']} · {test.loc[i, 'readmitted']}"
+            ),
+            key="carepulse_matching_stay",
+        )
     base = test.loc[[idx]].copy()
 
     st.sidebar.subheader("Modifier les variables clés")
